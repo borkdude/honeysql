@@ -2,7 +2,7 @@
  :deps {io.github.babashka/deps-deploy {:mvn/version "0.0.1"}}
 
  :tasks
- {:requires [build]
+ {:requires [build [babashka.fs :as fs]]
 
   -gen-doc-tests {:doc "Generate tests from documentation code blocks."
                   :exec-fn build/gen-doc-tests}
@@ -40,6 +40,14 @@
 
   test:jolt {:doc "Run the test suite via Jolt."
              :task (shell "jolt" "-M:jolt:test:runner")}
+
+  test:squint {:doc "Run the squint test suite."
+               :task (let [dir "target/squint"]
+                       (when-not (fs/exists? (str dir "/node_modules/squint-cljs"))
+                         (shell "npm install --no-save --prefix" dir "squint-cljs@latest"))
+                       (shell (str dir "/node_modules/.bin/squint") "compile"
+                              "--paths" "src" "--paths" "test-squint" "--output-dir" (str dir "/out"))
+                       (shell "node" (str dir "/out/honey/squint_test.mjs")))}
 
   test:lg {:doc "Run the test suite via let-go."
            :task (shell "lgx" "test"
