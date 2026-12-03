@@ -1080,7 +1080,7 @@ user=> (honey.sql/format '{select * from table where (= id 42)})
 user=>
 ```
 
-### squint
+### Squint
 
 You'll need squint 0.16.216 or later and the `clojure` CLI on your `PATH`.
 Add HoneySQL to `:deps` in `squint.edn`:
