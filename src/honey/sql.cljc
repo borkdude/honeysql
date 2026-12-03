@@ -417,17 +417,20 @@
    (let [dialect     *dialect*
          drop-ns     (or drop-ns *drop-ns*)
          {:keys [quoted quoted-snake quoted-always]} *options*
-         e           (if (and aliased (keyword? e) (str/starts-with? (name e) "'"))
+         quoted-alias? (and aliased (keyword? e) (str/starts-with? (name e) "'"))
+         e           (if quoted-alias?
                        ;; #497 quoted alias support (should behave like string)
                        (subs (name e) 1)
                        e)
+         ;; squint: keywords are strings, so only a quoted alias is exact
+         exact?      (or quoted-alias? #?(:squint false :default (string? e)))
          col-fn      (or (:col-fn dialect)
-                         (if (or quoted (string? e))
+                         (if (or quoted exact?)
                            (if quoted-snake name-_ name)
                            name-_))
          col-e       (col-fn e)
          dialect-q   (:quote dialect identity)
-         quote-fn    (cond (or quoted (string? e))
+         quote-fn    (cond (or quoted exact?)
                            dialect-q
                           ;; #422: if default quoting and "unusual"
                           ;; characters in entity, then quote it:
@@ -447,7 +450,7 @@
                            :else
                            identity)
          parts-fn    (or (:parts-fn dialect)
-                         #(if-let [n (when-not (or drop-ns (string? e))
+                         #(if-let [n (when-not (or drop-ns exact?)
                                        (namespace-_ e))]
                             [n %]
                             (if aliased

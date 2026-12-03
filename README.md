@@ -1102,13 +1102,13 @@ Add HoneySQL to `:deps` in `squint.edn`:
 
 (sql/format {:select [:id :name] :from [:users] :where [:= :id :?id]}
             {:params {:id 42}})
-;;=> ["SELECT \"id\", \"name\" FROM \"users\" WHERE \"id\" = ?" 42]
+;;=> ["SELECT id, name FROM users WHERE id = ?" 42]
 ```
 
 In squint, keywords and symbols are strings, so HoneySQL cannot tell an
 identifier from a string value:
 
-* All identifiers are quoted.
+* A string entity is formatted like a keyword. Use `:quoted true` for exact names.
 * A bare string value is formatted as an identifier. Pass string values as named parameters (`:?id` with `:params`) or wrap them in `[:lift "Alice"]`.
 
 ### Jolt
