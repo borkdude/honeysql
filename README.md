@@ -18,7 +18,7 @@ This project now follows the version scheme MAJOR.MINOR.RELEASES where MAJOR and
 
 HoneySQL 2.7.y requires Clojure 1.10.3 or later.
 Earlier versions of HoneySQL support Clojure 1.9.0.
-It also supports recent versions of ClojureScript, Babashka, Jolt, and `let-go` (see below).
+It also supports recent versions of ClojureScript, Babashka, Jolt, `let-go`, and squint (see below).
 
 Compared to the [legacy 1.x version](#1.x), HoneySQL 2.x provides a streamlined codebase and a simpler method for extending the DSL. It also supports SQL dialects out-of-the-box and will be extended to support vendor-specific language features over time (unlike 1.x).
 
@@ -1058,6 +1058,9 @@ known to load and run with some caveats:
 * `let-go` - the `clojure.template` ns is not provided so `honey.sql/formatv` is omitted.
 * Jolt - you need to include a dependency on `jolt-lang/time` for `Locale` usage in `honey.sql`.
 
+HoneySQL has basic support for squint: the `honey.sql` and `honey.sql.helpers`
+namespaces compile and run, and are tested with `bb test:squint` (see below).
+
 ### `let-go`
 
 You'll need an `lgx.edn` file for this:
@@ -1076,6 +1079,37 @@ user=> (honey.sql/format '{select * from table where (= id 42)})
 ["SELECT * FROM table WHERE id = ?" 42]
 user=>
 ```
+
+### squint
+
+You'll need squint 0.16.216 or later and the `clojure` CLI on your `PATH`.
+Add HoneySQL to `:deps` in `squint.edn`:
+
+<!-- :test-doc-blocks/skip -->
+```clojure
+{:paths ["src"]
+ :deps {com.github.seancorfield/honeysql
+        {:git/url "https://github.com/seancorfield/honeysql"
+         :git/sha "..."}}}
+```
+
+`npx squint compile` compiles HoneySQL along with your sources:
+
+<!-- :test-doc-blocks/skip -->
+```clojure
+(ns app
+  (:require [honey.sql :as sql]))
+
+(sql/format {:select [:id :name] :from [:users] :where [:= :id :?id]}
+            {:params {:id 42}})
+;;=> ["SELECT \"id\", \"name\" FROM \"users\" WHERE \"id\" = ?" 42]
+```
+
+In squint, keywords and symbols are strings, so HoneySQL cannot tell an
+identifier from a string value:
+
+* All identifiers are quoted.
+* A bare string value is formatted as an identifier. Pass string values as named parameters (`:?id` with `:params`) or wrap them in `[:lift "Alice"]`.
 
 ### Jolt
 
