@@ -544,21 +544,27 @@
   (sqlize [_] "NULL")
   #?(:cljs string :default String)
   (sqlize [x] (inline-str x))
-  #?(:cljs Keyword :default clojure.lang.Keyword)
-  (sqlize [x] (sql-kw x))
-  #?(:cljs Symbol :default clojure.lang.Symbol)
-  (sqlize [x] (sql-kw x))
-  #?(:cljs PersistentVector :default clojure.lang.IPersistentVector)
+  #?@(:squint []
+      :default [#?(:cljs Keyword :default clojure.lang.Keyword)
+                (sqlize [x] (sql-kw x))
+                #?(:cljs Symbol :default clojure.lang.Symbol)
+                (sqlize [x] (sql-kw x))])
+  #?(:squint js/Array :cljs PersistentVector :default clojure.lang.IPersistentVector)
   (sqlize [x] (str "[" (join ", " (map p/sqlize) x) "]"))
-  #?(:cljs PersistentArrayMap :default clojure.lang.IPersistentMap)
-  (sqlize [x] (inline-map x))
-  #?@(:cljs [PersistentHashMap
+  #?@(:squint []
+      :default [#?(:cljs PersistentArrayMap :default clojure.lang.IPersistentMap)
+                (sqlize [x] (inline-map x))])
+  #?@(:squint []
+      :cljs [PersistentHashMap
              (sqlize [x] (inline-map x))])
   #?@(:clj [java.util.UUID
             ;; issue 385: quoted UUIDs for PostgreSQL/ANSI
             (sqlize [x] (str \' x \'))])
   #?(:cljs default :default Object)
-  (sqlize [x] (if (string? x) (inline-str x) (str x))))
+  (sqlize [x] #?(:squint (cond (string? x) (inline-str x)
+                               (map? x) (inline-map x)
+                               :else (str x))
+                 :default (if (string? x) (inline-str x) (str x)))))
 
 (defn- sqlize-value [x] (p/sqlize x))
 
@@ -599,6 +605,7 @@
    (let [c (if (keyword? x)
              #?(:bb (subs (str x) 1)
                 :clj (str (.sym ^clojure.lang.Keyword x))
+                :squint x
                 :default (subs (str x) 1))
              (str x))]
      (format-simple-var x c {})))
@@ -619,6 +626,7 @@
          c (if (keyword? x)
              #?(:bb (subs (str x) 1)
                 :clj (str (.sym ^clojure.lang.Keyword x))
+                :squint x
                 :default (subs (str x) 1))
              (str x))]
      (cond (str/starts-with? c "%")
@@ -2044,11 +2052,11 @@
    (binding [*options* (assoc *options* :dsl statement-map)]
      (let [[sqls params leftover]
            (reduce (fn [[sql params leftover :as result] k]
-                     (if-some [xs (if-some [xs (k leftover)]
+                     (if-some [xs (if-some [xs (get leftover k)]
                                     xs
                                     (let [s (kw->sym k)]
                                       (get leftover s)))]
-                       (let [formatter (k @clause-format)
+                       (let [formatter (get @clause-format k)
                              [sql' & params'] (formatter k xs)]
                          [(conj sql sql')
                           (if params' (into* params params') params)
